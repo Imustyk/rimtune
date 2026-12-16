@@ -108,6 +108,7 @@ impl HubApp {
         let mut reduce_motion = self.state.options.reduce_motion;
         let mut auto_connect = self.state.options.auto_connect;
         let mut notifications = self.state.options.notifications;
+        let mut close_to_tray = self.state.options.close_to_tray;
 
         let (orig_demo, orig_hold, orig_reduce, orig_auto, orig_notify) = (
             demo,
@@ -170,6 +171,16 @@ impl HubApp {
 
             widgets::toggle_row(
                 ui,
+                "Keep running in the tray when closed",
+                "The wheel keeps its profile. To exit, right-click the tray icon and choose Quit.",
+                &mut close_to_tray,
+                pal.accent,
+            );
+            ui.add_space(4.0);
+            widgets::divider(ui);
+
+            widgets::toggle_row(
+                ui,
                 "In-app notifications",
                 "Show toast confirmations for actions and hardware events.",
                 &mut notifications,
@@ -177,6 +188,10 @@ impl HubApp {
             );
         });
 
+        if close_to_tray != self.state.options.close_to_tray {
+            self.state.options.close_to_tray = close_to_tray;
+            self.mark_edited();
+        }
         // Commit option changes with the side effects each option needs.
         if demo != orig_demo {
             self.state.options.demo_input = demo;
@@ -185,6 +200,7 @@ impl HubApp {
                 // clear drag overrides and release any held forces on the wheel.
                 self.hardware.stop_test();
                 self.active_test = None;
+                self.test_queue.clear();
                 self.sim_test = None;
                 self.demo_drag = None;
                 self.demo_drag_until = None;

@@ -729,6 +729,11 @@ pub fn pedal_bars(
 
 /// Numbered lights for the live button mask, wrapped to the card width.
 pub fn button_leds(ui: &mut Ui, mask: u32, count: u32, accent: Color32) {
+    button_lights(ui, mask, 0, count, accent);
+}
+
+/// Like `button_leds`, but buttons already seen working stay green.
+pub fn button_lights(ui: &mut Ui, mask: u32, seen: u32, count: u32, accent: Color32) {
     let width = ui.available_width();
     let cell = 28.0;
     let per_row = ((width / cell) as u32).clamp(1, count.max(1));
@@ -742,13 +747,27 @@ pub fn button_leds(ui: &mut Ui, mask: u32, count: u32, accent: Color32) {
                 (i / per_row) as f32 * cell + cell / 2.0,
             );
         let on = mask & (1 << i) != 0;
-        painter.circle_filled(center, 11.0, if on { accent } else { theme::PANEL_2 });
+        let tested = seen & (1 << i) != 0;
+        let fill = if on {
+            accent
+        } else if tested {
+            theme::alpha(theme::SUCCESS, 60)
+        } else {
+            theme::PANEL_2
+        };
+        painter.circle_filled(center, 11.0, fill);
         painter.text(
             center,
             Align2::CENTER_CENTER,
             format!("{}", i + 1),
             theme::semibold(10.0),
-            if on { theme::BG } else { theme::MUTED },
+            if on {
+                theme::BG
+            } else if tested {
+                theme::SUCCESS
+            } else {
+                theme::MUTED
+            },
         );
     }
 }

@@ -2,7 +2,7 @@
 name = "rimtune"
 version = "1.0.0"
 edition = "2021"
-rust-version = "1.81"
+rust-version = "1.82"
 description = "Native Thrustmaster control center for Thrustmaster racing wheels"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Imustyk/rimtune"
@@ -15,10 +15,13 @@ path = "src/main.rs"
 [dependencies]
 eframe = { version = "=0.31.1", default-features = false, features = ["glow", "default_fonts"] }
 hidapi = "2.6.7"
-open = "5.3.0"
 rfd = "0.15.3"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+raw-window-handle = "0.6"
+tray-icon = { version = "0.21", default-features = false }
 
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 eframe = { version = "=0.31.1", default-features = false, features = ["glow", "default_fonts", "wayland", "x11"] }

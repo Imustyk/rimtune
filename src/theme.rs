@@ -181,6 +181,8 @@ pub fn popup_shadow() -> Shadow {
 }
 
 pub fn apply_style(ctx: &egui::Context, p: Palette) {
+    // Windows light mode would otherwise switch egui to its own light style.
+    ctx.set_theme(egui::Theme::Dark);
     let mut style = (*ctx.style()).clone();
 
     let mut visuals = Visuals::dark();

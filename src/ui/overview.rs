@@ -220,7 +220,7 @@ impl HubApp {
         self.quick_tune_card(ui, pal);
 
         if open_test {
-            self.test_open = true;
+            self.view = View::Test;
         }
         if go_wheel {
             self.view = View::Wheel;

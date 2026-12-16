@@ -1,15 +1,15 @@
-//! Wheel & force-feedback tuning page plus the force-test dialog.
+//! Wheel & force-feedback tuning page.
 
 use super::overview::{format_steering, steer_meter};
 use super::widgets::{self, ValueKind};
-use super::{card_head, hint_text, modal_frame, split_widths};
-use crate::app::HubApp;
-use crate::hardware::{Connection, TestKind};
+use super::{card_head, hint_text, split_widths};
+use crate::app::{HubApp, View};
+use crate::hardware::Connection;
 use crate::icons::Icon;
 use crate::model::{self, Profile};
 use crate::theme::{self, Palette};
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, Id, Layout, Pos2, Rect, RichText, Sense, Shape,
+    self, Align, Align2, Color32, CornerRadius, Layout, Pos2, Rect, RichText, Sense, Shape,
     Stroke, StrokeKind, Ui, Vec2,
 };
 use std::time::{Duration, Instant};
@@ -103,7 +103,7 @@ impl HubApp {
         });
 
         if open_test {
-            self.test_open = true;
+            self.view = View::Test;
         }
         if reset {
             self.reset_active_profile();
@@ -695,222 +695,4 @@ fn draw_shaping_curve(ui: &mut Ui, pal: Palette, profile: &Profile, input: &crat
         theme::semibold(9.5),
         label_color,
     );
-}
-
-/// Force feedback test dialog.
-impl HubApp {
-    pub fn test_modal(&mut self, ctx: &egui::Context, pal: Palette) {
-        if !self.test_open {
-            return;
-        }
-        let demo = self.state.options.demo_input;
-        let connected = self.snapshot.connection.is_connected();
-        let running = self.test_running();
-        let mut strength = self.test_strength;
-        let mut duration_ms = self.test_duration_ms;
-        let mut start_kind: Option<TestKind> = None;
-        let mut stop = false;
-        let mut close = false;
-
-        let modal = egui::Modal::new(Id::new("hub_test_modal"))
-            .frame(modal_frame())
-            .backdrop_color(Color32::from_black_alpha(160));
-
-        let response = modal.show(ctx, |ui| {
-            ui.set_width(470.0);
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new("Test the wheel")
-                            .font(theme::bold(23.0))
-                            .color(theme::TEXT),
-                    );
-                });
-                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                    if widgets::icon_button(ui, Icon::Close, 30.0, theme::TEXT_2, "Close dialog", true)
-                        .clicked()
-                    {
-                        close = true;
-                    }
-                });
-            });
-            ui.add_space(12.0);
-
-            if demo {
-                widgets::notice(
-                    ui,
-                    Icon::Info,
-                    "Simulated input is on. Tests animate the on-screen wheel and send nothing to hardware.",
-                    theme::TEXT_2,
-                    theme::WARNING,
-                );
-            } else if connected {
-                widgets::notice(
-                    ui,
-                    Icon::Shield,
-                    "Low-strength forces (capped at 60%) are sent to the wheel and stop automatically. Keep hands and cables clear of the rim while testing.",
-                    theme::TEXT_2,
-                    pal.accent,
-                );
-            } else {
-                widgets::notice(
-                    ui,
-                    Icon::Info,
-                    "No wheel is connected. Connect a wheel from the sidebar, or enable Simulated input in Settings to preview tests.",
-                    theme::TEXT_2,
-                    theme::DANGER,
-                );
-            }
-            ui.add_space(14.0);
-
-            widgets::slider_u8(
-                ui,
-                "Test strength (max 60%)",
-                &mut strength,
-                5..=60,
-                1,
-                pal.accent,
-                ValueKind::Percent,
-                &[],
-                true,
-            );
-            widgets::slider_u16(
-                ui,
-                "Duration",
-                &mut duration_ms,
-                300..=3000,
-                100,
-                pal.accent,
-                ValueKind::Millis,
-                &[],
-                true,
-            );
-            ui.add_space(8.0);
-
-            let enabled = demo || connected;
-            let mut clicked: Option<TestKind> = None;
-            let kinds = [
-                (TestKind::PullLeft, Icon::Rotate, "Pull left"),
-                (TestKind::PullRight, Icon::Rotate, "Pull right"),
-                (TestKind::Sine, Icon::Bolt, "Sine rumble"),
-                (TestKind::SpringPulse, Icon::Refresh, "Spring pulse"),
-            ];
-            ui.columns(2, |cols| {
-                for (index, (kind, icon, label)) in kinds.iter().enumerate() {
-                    let col = &mut cols[index % 2];
-                    let is_running = running == Some(*kind);
-                    let width = col.available_width();
-                    if widgets::icon_text_button(
-                        col,
-                        *icon,
-                        label,
-                        pal.accent,
-                        is_running,
-                        enabled,
-                        width,
-                    )
-                    .clicked()
-                    {
-                        clicked = Some(*kind);
-                    }
-                    col.add_space(4.0);
-                }
-            });
-            if let Some(kind) = clicked {
-                start_kind = Some(kind);
-            }
-
-            ui.add_space(6.0);
-            if let Some(kind) = running {
-                let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::hover());
-                let frame = egui::Frame::new()
-                    .fill(theme::alpha(pal.accent, 20))
-                    .stroke(Stroke::new(1.0_f32, theme::alpha(pal.accent, 70)))
-                    .corner_radius(CornerRadius::same(11));
-                let inner = frame.show(ui, |ui| {
-                    let _ = rect;
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        let pulse = if self.state.options.reduce_motion {
-                            1.0
-                        } else {
-                            0.55 + 0.45 * (self.anim_time() * 6.0).sin().abs()
-                        };
-                        let (dot_rect, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
-                        ui.painter().circle_filled(
-                            dot_rect.center(),
-                            4.0,
-                            theme::alpha(pal.accent, (110.0 + 145.0 * pulse) as u8),
-                        );
-                        ui.label(
-                            RichText::new(format!("Running {} at {strength}%", kind.label()))
-                                .font(theme::semibold(12.5))
-                                .color(theme::TEXT),
-                        );
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if widgets::icon_text_button(
-                                ui,
-                                Icon::Stop,
-                                "Stop test",
-                                theme::DANGER,
-                                false,
-                                true,
-                                112.0,
-                            )
-                            .clicked()
-                            {
-                                stop = true;
-                            }
-                        });
-                    });
-                });
-                let _ = inner;
-            } else {
-                hint_text(
-                    ui,
-                    "Each test starts immediately and stops on its own after the chosen duration. Use Stop test to end it early.",
-                );
-            }
-
-            ui.add_space(14.0);
-            widgets::divider(ui);
-            ui.horizontal(|ui| {
-                hint_text(
-                    ui,
-                    "Keep your hands clear of the rim during a test.",
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if widgets::icon_text_button(
-                        ui,
-                        Icon::Check,
-                        "Done",
-                        pal.accent,
-                        true,
-                        true,
-                        96.0,
-                    )
-                    .clicked()
-                    {
-                        close = true;
-                    }
-                });
-            });
-        });
-
-        if response.should_close() {
-            close = true;
-        }
-        self.test_strength = strength.clamp(5, 60);
-        self.test_duration_ms = duration_ms.clamp(300, 3000);
-        if let Some(kind) = start_kind {
-            self.start_test(kind);
-        }
-        if stop {
-            self.stop_test();
-        }
-        if close {
-            self.test_open = false;
-        }
-    }
 }

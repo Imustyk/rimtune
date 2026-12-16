@@ -208,17 +208,75 @@ pub struct HardwareSnapshot {
 pub enum TestKind {
     PullLeft,
     PullRight,
+    RampLeft,
+    RampRight,
     Sine,
-    SpringPulse,
+    Square,
+    Triangle,
+    SawUp,
+    SawDown,
+    Rumble,
+    Spring,
+    Damper,
 }
 
 impl TestKind {
+    pub const ALL: [TestKind; 12] = [
+        TestKind::PullLeft,
+        TestKind::PullRight,
+        TestKind::RampLeft,
+        TestKind::RampRight,
+        TestKind::Sine,
+        TestKind::Square,
+        TestKind::Triangle,
+        TestKind::SawUp,
+        TestKind::SawDown,
+        TestKind::Rumble,
+        TestKind::Spring,
+        TestKind::Damper,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
-            TestKind::PullLeft => "Constant force left",
-            TestKind::PullRight => "Constant force right",
-            TestKind::Sine => "Sine rumble",
-            TestKind::SpringPulse => "Spring pulse",
+            TestKind::PullLeft => "Pull left",
+            TestKind::PullRight => "Pull right",
+            TestKind::RampLeft => "Ramp left",
+            TestKind::RampRight => "Ramp right",
+            TestKind::Sine => "Sine",
+            TestKind::Square => "Square",
+            TestKind::Triangle => "Triangle",
+            TestKind::SawUp => "Sawtooth up",
+            TestKind::SawDown => "Sawtooth down",
+            TestKind::Rumble => "Rumble",
+            TestKind::Spring => "Spring",
+            TestKind::Damper => "Damper",
+        }
+    }
+
+    /// What a working wheel should feel like.
+    pub fn expect(self) -> &'static str {
+        match self {
+            TestKind::PullLeft => "Steady pull to the left",
+            TestKind::PullRight => "Steady pull to the right",
+            TestKind::RampLeft => "Pull left that grows",
+            TestKind::RampRight => "Pull right that grows",
+            TestKind::Sine => "Smooth side to side",
+            TestKind::Square => "Sharp side to side",
+            TestKind::Triangle => "Even side to side",
+            TestKind::SawUp => "Builds, then drops",
+            TestKind::SawDown => "Hits, then fades",
+            TestKind::Rumble => "Fast vibration",
+            TestKind::Spring => "Turn it: pulls to center",
+            TestKind::Damper => "Turn it: feels heavier",
+        }
+    }
+
+    /// Spring and damper only act while the rim is turned, so they run long
+    /// enough to try it.
+    pub fn duration_ms(self, chosen: u16) -> u16 {
+        match self {
+            TestKind::Spring | TestKind::Damper => chosen.max(4000),
+            _ => chosen,
         }
     }
 }
@@ -463,10 +521,42 @@ pub fn upload_constant_packet(
     with_report_id(p, payload_len)
 }
 
-/// Upload a periodic sine effect. `magnitude` is 0..=32767, `period_ms` is
-/// the duration of one sine cycle, and `duration_ms` is the replay length.
-pub fn upload_sine_packet(
+/// Waveform codes: the Linux effect number minus 0x57, as in hid-tmff2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Waveform {
+    Square = 1,
+    Triangle = 2,
+    Sine = 3,
+    SawUp = 4,
+    SawDown = 5,
+}
+
+/// Upload a force that grows from zero to `level` (positive pushes left).
+pub fn upload_ramp_packet(
     effect_id: u8,
+    level: i16,
+    duration_ms: u16,
+    payload_len: usize,
+) -> Vec<u8> {
+    let mut p = zero_payload(payload_len);
+    p[1] = effect_id.wrapping_add(1);
+    p[2] = 0x6b;
+    leaf_u16(&mut p, 3, level.unsigned_abs() / 2); // half of the total change
+    leaf_u16(&mut p, 5, (level / 2) as u16); // midpoint
+    leaf_u16(&mut p, 9, duration_ms);
+    leaf_u16(&mut p, 11, 0x8000);
+    p[21] = if level > 0 { 0x04 } else { 0x05 }; // rising or falling
+    p[22] = 0x4f;
+    leaf_u16(&mut p, 23, duration_ms);
+    leaf_u16(&mut p, 30, 0xffff);
+    with_report_id(p, payload_len)
+}
+
+/// Upload a periodic effect. `magnitude` is 0..=32767, `period_ms` is
+/// the duration of one cycle, and `duration_ms` is the replay length.
+pub fn upload_periodic_packet(
+    effect_id: u8,
+    waveform: Waveform,
     magnitude: u16,
     period_ms: u16,
     duration_ms: u16,
@@ -481,7 +571,7 @@ pub fn upload_sine_packet(
     leaf_u16(&mut p, 9, period_ms.max(1));
     leaf_u16(&mut p, 11, 0x8000);
     // envelope: 8 bytes zero (offsets 13..21)
-    p[21] = 3; // waveform: sine (0x5a - 0x57 in the Linux driver)
+    p[21] = waveform as u8;
     p[22] = 0x4f; // timing start marker
     leaf_u16(&mut p, 23, duration_ms);
     leaf_u16(&mut p, 27, 0);
@@ -793,36 +883,48 @@ fn handle_connected_command(
         } => {
             stop_active_tests(dev, payload_len, tests);
             let strength = strength.min(60);
-            let result = match kind {
+            let duration_ms = kind.duration_ms(duration_ms);
+            let fraction = strength as f32 / 100.0;
+            let (effect_id, upload) = match kind {
+                // Positive levels push left, as in hid-tmff2 (direction 0x4000).
                 TestKind::PullLeft | TestKind::PullRight => {
-                    // Positive levels push left, as in hid-tmff2 (direction 0x4000).
-                    let sign = if kind == TestKind::PullLeft { 1.0 } else { -1.0 };
-                    let level = (sign * 16383.0 * strength as f32 / 100.0).round() as i16;
-                    let upload =
-                        upload_constant_packet(0, level, duration_ms, payload_len);
-                    send_packet(dev, &upload)
-                        .and_then(|_| send_packet(dev, &play_packet(0, 1, payload_len)))
+                    let level = (16383.0 * fraction).round() as i16;
+                    let level = if kind == TestKind::PullLeft { level } else { -level };
+                    (0, upload_constant_packet(0, level, duration_ms, payload_len))
                 }
-                TestKind::Sine => {
-                    let magnitude =
-                        (32767.0 * strength as f32 / 100.0).round().clamp(0.0, 32767.0) as u16;
-                    let upload =
-                        upload_sine_packet(1, magnitude, 140, duration_ms, payload_len);
-                    send_packet(dev, &upload)
-                        .and_then(|_| send_packet(dev, &play_packet(1, 1, payload_len)))
+                TestKind::RampLeft | TestKind::RampRight => {
+                    let level = (32767.0 * fraction).round() as i16;
+                    let level = if kind == TestKind::RampLeft { level } else { -level };
+                    (1, upload_ramp_packet(1, level, duration_ms, payload_len))
                 }
-                TestKind::SpringPulse => {
-                    let upload = upload_condition_packet(
-                        2,
-                        ConditionKind::Spring,
-                        strength,
-                        duration_ms,
-                        payload_len,
-                    );
-                    send_packet(dev, &upload)
-                        .and_then(|_| send_packet(dev, &play_packet(2, 1, payload_len)))
+                TestKind::Spring | TestKind::Damper => {
+                    let condition = if kind == TestKind::Spring {
+                        ConditionKind::Spring
+                    } else {
+                        ConditionKind::Damper
+                    };
+                    (2, upload_condition_packet(2, condition, strength, duration_ms, payload_len))
+                }
+                _ => {
+                    let (waveform, period) = match kind {
+                        TestKind::Square => (Waveform::Square, 300),
+                        TestKind::Triangle => (Waveform::Triangle, 300),
+                        TestKind::SawUp => (Waveform::SawUp, 300),
+                        TestKind::SawDown => (Waveform::SawDown, 300),
+                        TestKind::Rumble => (Waveform::Sine, 50),
+                        _ => (Waveform::Sine, 300),
+                    };
+                    let magnitude = (32767.0 * fraction).round() as u16;
+                    (
+                        1,
+                        upload_periodic_packet(
+                            1, waveform, magnitude, period, duration_ms, payload_len,
+                        ),
+                    )
                 }
             };
+            let result = send_packet(dev, &upload)
+                .and_then(|_| send_packet(dev, &play_packet(effect_id, 1, payload_len)));
             if result.is_ok() {
                 tests.push(ActiveTest {
                     stop_at: Instant::now() + Duration::from_millis(duration_ms as u64 + 60),
@@ -867,6 +969,9 @@ fn worker_loop(rx: Receiver<HwCommand>, shared: Arc<Mutex<SharedInner>>, auto_co
     let mut device: Option<OpenedDevice> = None;
     let mut payload_len = 63usize;
     let mut model = &WHEELS[0];
+    // Latest settings, replayed on reconnect so the wheel keeps its profile
+    // even while the window is hidden in the tray and the UI is not running.
+    let mut settings: [Option<HwCommand>; 4] = Default::default();
     let mut tests: Vec<ActiveTest> = Vec::new();
     let mut input = InputState::default();
     let mut last_attempt: Option<Instant> = None;
@@ -908,6 +1013,16 @@ fn worker_loop(rx: Receiver<HwCommand>, shared: Arc<Mutex<SharedInner>>, auto_co
                     set_connection(&shared, Connection::Idle);
                 }
                 Ok(cmd) => {
+                    let slot = match &cmd {
+                        HwCommand::SetRange(_) => Some(0),
+                        HwCommand::SetGain(_) => Some(1),
+                        HwCommand::SetAutoCenter { .. } => Some(2),
+                        HwCommand::ApplyFeel { .. } => Some(3),
+                        _ => None,
+                    };
+                    if let Some(slot) = slot {
+                        settings[slot] = Some(cmd.clone());
+                    }
                     // Profiles can hold a wider range than this wheel allows.
                     let cmd = match cmd {
                         HwCommand::SetRange(angle) => {
@@ -989,6 +1104,25 @@ fn worker_loop(rx: Receiver<HwCommand>, shared: Arc<Mutex<SharedInner>>, auto_co
                             },
                         );
                         last_reason.clear();
+                        for cmd in settings.iter().flatten() {
+                            let cmd = match cmd {
+                                HwCommand::SetRange(angle) => HwCommand::SetRange(
+                                    (*angle).clamp(model.min_range, model.max_range),
+                                ),
+                                other => other.clone(),
+                            };
+                            if handle_connected_command(
+                                &opened.dev,
+                                payload_len,
+                                &mut tests,
+                                cmd,
+                                &shared,
+                            )
+                            .is_err()
+                            {
+                                break;
+                            }
+                        }
                         device = Some(opened);
                     }
                     Err(OpenError::NotFound(detail)) => {
@@ -1212,7 +1346,7 @@ pub fn run_probe() -> i32 {
     thread::sleep(Duration::from_millis(80));
 
     // Sine, 15 %, 140 ms period, 600 ms.
-    let sine = upload_sine_packet(1, 4915, 140, 600, len);
+    let sine = upload_periodic_packet(1, Waveform::Sine, 4915, 140, 600, len);
     if probe_send(dev, "upload sine effect 1 (6b)", &sine, &mut failures) {
         probe_send(dev, "play sine (89 41)", &play_packet(1, 1, len), &mut failures);
     }
@@ -1316,7 +1450,7 @@ mod tests {
 
     #[test]
     fn sine_packet_layout() {
-        let p = upload_sine_packet(1, 4915, 140, 600, 63);
+        let p = upload_periodic_packet(1, Waveform::Sine, 4915, 140, 600, 63);
         assert_eq!(p.len(), 64);
         assert_eq!(&p[..4], &[0x60, 0x00, 0x02, 0x6b]);
         assert_eq!(&p[4..6], &[0x33, 0x13]);
@@ -1458,5 +1592,19 @@ mod tests {
         assert!(apply_input_report(&mut s, &r, InputLayout::Ps4));
         assert_eq!((s.wheel_raw, s.buttons, s.hat), (0x8000, 1, -1));
         assert_eq!((s.gas, s.brake), (1.0, 0.0));
+    }
+
+    #[test]
+    fn ramp_and_waveform_layout() {
+        let left = upload_ramp_packet(1, 8000, 600, 63);
+        assert_eq!(&left[..4], &[0x60, 0x00, 0x02, 0x6b]);
+        assert_eq!(&left[4..8], &[0xa0, 0x0f, 0xa0, 0x0f]); // 4000, 4000
+        assert_eq!(&left[10..14], &[0x58, 0x02, 0x00, 0x80]);
+        assert_eq!(&left[22..26], &[0x04, 0x4f, 0x58, 0x02]);
+        let right = upload_ramp_packet(1, -8000, 600, 63);
+        assert_eq!(&right[4..8], &[0xa0, 0x0f, 0x60, 0xf0]); // 4000, -4000
+        assert_eq!(right[22], 0x05);
+        let square = upload_periodic_packet(1, Waveform::Square, 100, 300, 600, 63);
+        assert_eq!(square[22], 1);
     }
 }

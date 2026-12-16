@@ -155,6 +155,8 @@ pub struct Options {
     pub notifications: bool,
     /// Keep app-generated spring and damper effects active on the wheel.
     pub hold_feel: bool,
+    /// Closing the window keeps the app running in the system tray.
+    pub close_to_tray: bool,
 }
 
 impl Default for Options {
@@ -165,6 +167,7 @@ impl Default for Options {
             auto_connect: true,
             notifications: true,
             hold_feel: false,
+            close_to_tray: true,
         }
     }
 }

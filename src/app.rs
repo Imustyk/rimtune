@@ -12,13 +12,16 @@ use crate::model::{
     self, AppState, Profile, DEFAULT_DAMPER, DEFAULT_FFB, DEFAULT_SPRING, PROFILE_COLORS,
 };
 use crate::theme::{self, Palette};
+use crate::tray::{self, Tray};
 use eframe::egui;
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     Overview,
     Wheel,
+    Test,
     Pedals,
     Profiles,
     Wheels,
@@ -30,6 +33,7 @@ impl View {
         match self {
             View::Overview => "Overview",
             View::Wheel => "Wheel & FFB",
+            View::Test => "Test",
             View::Pedals => "Pedals",
             View::Profiles => "Profiles",
             View::Wheels => "Supported wheels",
@@ -41,6 +45,7 @@ impl View {
         match self {
             View::Overview => Icon::Grid,
             View::Wheel => Icon::Wheel,
+            View::Test => Icon::Bolt,
             View::Pedals => Icon::Pedals,
             View::Profiles => Icon::Layers,
             View::Wheels => Icon::Shield,
@@ -156,6 +161,17 @@ pub struct SimTest {
     pub strength: u8,
 }
 
+/// Every control seen working since the last reset, for the input test.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SeenInput {
+    pub buttons: u32,
+    pub hat: u8,
+    pub left: f32,
+    pub right: f32,
+    /// Highest travel per pedal: gas, brake, clutch.
+    pub pedals: [f32; 3],
+}
+
 pub struct HubApp {
     pub state: AppState,
     pub hardware: HardwareHandle,
@@ -164,7 +180,13 @@ pub struct HubApp {
     pub toasts: Vec<Toast>,
     pub profile_editor: Option<ProfileEditor>,
     pub confirm: Option<ConfirmDialog>,
-    pub test_open: bool,
+    /// Tests still to run after "Run all tests".
+    pub test_queue: VecDeque<TestKind>,
+    /// Most recent test, so the page can ask whether it was felt.
+    pub last_test: Option<TestKind>,
+    /// The user's answers, in `TestKind::ALL` order.
+    pub test_results: [Option<bool>; 12],
+    pub seen: SeenInput,
     pub test_strength: u8,
     pub test_duration_ms: u16,
     pub active_test: Option<(TestKind, Instant)>,
@@ -182,6 +204,7 @@ pub struct HubApp {
     last_target: Option<WheelTarget>,
     start: Instant,
     last_frame: Instant,
+    tray: Option<Tray>,
 }
 
 impl HubApp {
@@ -204,7 +227,10 @@ impl HubApp {
             toasts: Vec::new(),
             profile_editor: None,
             confirm: None,
-            test_open: false,
+            test_queue: VecDeque::new(),
+            last_test: None,
+            test_results: [None; 12],
+            seen: SeenInput::default(),
             test_strength: 25,
             test_duration_ms: 1000,
             active_test: None,
@@ -222,6 +248,7 @@ impl HubApp {
             last_target: None,
             start: now,
             last_frame: now,
+            tray: Tray::new(cc),
         }
     }
 
@@ -427,8 +454,7 @@ impl HubApp {
 
     pub fn reset_all(&mut self) {
         self.state = AppState::default().normalized();
-        self.hardware.stop_test();
-        self.active_test = None;
+        self.stop_test_quietly();
         self.sim_test = None;
         self.demo_drag = None;
         self.demo_drag_until = None;
@@ -597,21 +623,16 @@ impl HubApp {
             if t < total {
                 let progress = (t / total).clamp(0.0, 1.0);
                 let envelope = (1.0 - progress).powf(1.2) * (test.strength as f32 / 60.0).clamp(0.0, 1.0);
+                let wave = |period: f32| (std::f32::consts::TAU * t / period).sin();
                 wobble = match test.kind {
-                    TestKind::PullLeft => {
-                        -26.0 * envelope * (0.72 + 0.28 * (t * 15.0).sin())
-                    }
-                    TestKind::PullRight => {
-                        26.0 * envelope * (0.72 + 0.28 * (t * 15.0).sin())
-                    }
-                    TestKind::Sine => {
-                        17.0 * envelope
-                            * (std::f32::consts::TAU * t / 0.14).sin()
-                    }
-                    TestKind::SpringPulse => {
-                        15.0 * envelope
-                            * (std::f32::consts::TAU * t * 1.8).sin()
-                    }
+                    TestKind::PullLeft => -26.0 * envelope,
+                    TestKind::PullRight => 26.0 * envelope,
+                    TestKind::RampLeft => -26.0 * progress,
+                    TestKind::RampRight => 26.0 * progress,
+                    TestKind::Square => 14.0 * wave(0.3).signum() * envelope,
+                    TestKind::Rumble => 4.0 * wave(0.05),
+                    TestKind::Spring | TestKind::Damper => 15.0 * envelope * wave(0.55),
+                    _ => 17.0 * envelope * wave(0.3),
                 };
             }
         }
@@ -620,7 +641,8 @@ impl HubApp {
 
     pub fn start_test(&mut self, kind: TestKind) {
         let strength = self.test_strength.clamp(5, 60);
-        let duration = self.test_duration_ms.clamp(150, 5000);
+        let duration = kind.duration_ms(self.test_duration_ms);
+        self.last_test = Some(kind);
         if self.state.options.demo_input {
             self.sim_test = Some(SimTest {
                 kind,
@@ -635,7 +657,7 @@ impl HubApp {
                 duration as f32 / 1000.0
             ));
         } else if self.snapshot.connection.is_connected() {
-            self.hardware.test(kind, strength, duration);
+            self.hardware.test(kind, strength, self.test_duration_ms);
             self.active_test = Some((kind, Instant::now()));
         } else {
             self.notify_error(
@@ -645,6 +667,7 @@ impl HubApp {
     }
 
     pub fn stop_test(&mut self) {
+        self.test_queue.clear();
         if self.state.options.demo_input {
             if self.sim_test.take().is_some() {
                 self.notify("Simulated force test stopped");
@@ -665,13 +688,59 @@ impl HubApp {
         }
         if let Some((kind, started)) = self.active_test {
             if started.elapsed()
-                <= Duration::from_millis(self.test_duration_ms as u64) + Duration::from_millis(500)
+                <= Duration::from_millis(kind.duration_ms(self.test_duration_ms) as u64 + 300)
             {
                 return Some(kind);
             }
             self.active_test = None;
         }
         None
+    }
+
+    pub fn can_test(&self) -> bool {
+        self.state.options.demo_input || self.snapshot.connection.is_connected()
+    }
+
+    fn track_seen_input(&mut self) {
+        let input = self.display_input();
+        if !input.has_signal() {
+            return;
+        }
+        let seen = &mut self.seen;
+        seen.buttons |= input.buttons;
+        if (0..8).contains(&input.hat) {
+            seen.hat |= 1 << input.hat;
+        }
+        seen.left = seen.left.max(-input.wheel_raw);
+        seen.right = seen.right.max(input.wheel_raw);
+        for (peak, now) in seen.pedals.iter_mut().zip([input.gas, input.brake, input.clutch]) {
+            *peak = peak.max(now);
+        }
+    }
+
+    /// Closing the window hides it in the tray; "Quit" in the tray menu exits.
+    fn handle_tray(&mut self, ctx: &egui::Context) {
+        let Some(tray) = &self.tray else { return };
+        tray.set_profile(&self.state.active_profile().name);
+        if tray::quit_requested() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else if self.state.options.close_to_tray
+            && ctx.input(|i| i.viewport().close_requested())
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            tray.hide_window();
+            self.stop_test_quietly();
+            if self.dirty_since.is_some() {
+                self.flush_save();
+            }
+        }
+    }
+
+    fn stop_test_quietly(&mut self) {
+        if self.test_running().is_some() {
+            self.stop_test();
+        }
+        self.test_queue.clear();
     }
 
     /// Rotation limit of the connected wheel, or 1080 when none is connected.
@@ -810,12 +879,24 @@ impl eframe::App for HubApp {
         }) {
             self.sim_test = None;
         }
-        if self.active_test.is_some_and(|(_, started)| {
-            started.elapsed()
-                > Duration::from_millis(self.test_duration_ms as u64) + Duration::from_millis(600)
-        }) {
-            self.active_test = None;
+        // "Run all" moves on once the previous test has been answered.
+        let answered = self.last_test.is_none_or(|last| {
+            TestKind::ALL
+                .iter()
+                .position(|k| *k == last)
+                .is_some_and(|i| self.test_results[i].is_some())
+        });
+        if self.test_running().is_none() && answered {
+            if let Some(kind) = self.test_queue.pop_front() {
+                if self.can_test() {
+                    self.start_test(kind);
+                } else {
+                    self.test_queue.clear();
+                }
+            }
         }
+        self.track_seen_input();
+        self.handle_tray(ctx);
         if self.demo_drag_until.is_some_and(|until| now >= until) {
             self.demo_drag_until = None;
         }

@@ -24,7 +24,7 @@ If the Releases page is empty, [build it yourself](#build-from-source).
 
 1. Check that the top right corner says your wheel is connected.
 2. Open **Pedals** and press each pedal. Its bar should rise from 0%.
-3. Open **Wheel & FFB**, choose **Test FFB**, and start at the lowest strength. Keep your hands clear of the rim.
+3. Open **Test** and start at the lowest strength. Hold the rim lightly and keep fingers clear of the spokes.
 4. Open **Profiles** and apply the profile for your game, or create one.
 
 Changes go to the wheel immediately and save by themselves. Close other wheel software, including the Thrustmaster Control Panel, while you change settings, because the last program to write a setting wins.
@@ -47,11 +47,31 @@ The page also shows live steering, buttons and the D-pad.
 
 If a game feels heavy or dull around the center, turn Auto-center off and let the game control centering.
 
-### Force feedback test
+### Test
 
-![Force feedback test](docs/screenshots/test.png)
+![Test page](docs/screenshots/test.png)
 
-Pull left, pull right, rumble or spring. Strength is capped at 60% and every test stops by itself.
+A button for every force the app can send:
+
+| Test | What you should feel |
+| --- | --- |
+| Pull left, Pull right | A steady pull |
+| Ramp left, Ramp right | A pull that grows |
+| Sine, Square, Triangle | Side to side, from smooth to sharp |
+| Sawtooth up, Sawtooth down | Builds then drops, or hits then fades |
+| Rumble | Fast vibration |
+| Spring | Turn the rim: it pulls to the center |
+| Damper | Turn the rim: it feels heavier |
+
+Strength is capped at 60% and every test stops by itself. Answer **Yes** or **No** after each test. **Run all tests** goes through the list and waits for your answer each time. Auto-center also pulls the wheel to the middle, so turn it off if you want to feel Spring and Damper clearly.
+
+The lower half checks every button, the D-pad, the pedals and the steering. Anything that works turns green. **Copy results** puts everything on the clipboard for a bug report.
+
+**Motor temperature** is not shown, because no documented USB command reads it. The page explains the signs of a hot motor instead.
+
+### Tray icon
+
+RimTune stays next to the clock when you close its window, and reapplies your profile if you unplug and reconnect the wheel. Click the icon to open the window. Right-click it and choose **Quit** to exit. Windows may hide the icon behind the **^** arrow; drag it onto the taskbar to keep it visible. You can turn this off in Settings.
 
 ### Pedals
 
@@ -72,6 +92,7 @@ Six starter profiles. Create, edit, duplicate, delete, and switch from any page 
 - Five accent colors and reduced motion
 - Simulated input, to try the app without a wheel
 - Automatic connection at launch
+- Keep running in the tray when closed
 - Export and import of all profiles as one file
 - Device details you can copy into a bug report
 
@@ -99,8 +120,8 @@ A T-GT II can appear as a T300, and an Xbox T598 in Legacy mode appears as a TS-
 | Check | Result |
 | --- | --- |
 | T300 RS detected, live input report read | Confirmed on a real wheel |
-| T300 RS rotation command accepted | Confirmed on a real wheel |
-| T300 RS force tests, spring, damper, pedals | Built to the documented protocol, not yet confirmed on a real wheel |
+| T300 RS accepts rotation, strength, auto-center and the first force commands | Confirmed on a real wheel |
+| T300 RS force tests, pedals, D-pad and buttons | Confirmed on a real wheel |
 | All other wheels | Not tested |
 
 ## How it works

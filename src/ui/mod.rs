@@ -4,6 +4,7 @@ pub mod overview;
 pub mod pedals;
 pub mod profiles;
 pub mod settings;
+pub mod test;
 pub mod wheel;
 pub mod wheels;
 pub mod widgets;
@@ -68,6 +69,7 @@ impl HubApp {
                         match self.view {
                             View::Overview => self.overview_ui(ui, pal),
                             View::Wheel => self.wheel_ui(ui, pal),
+                            View::Test => self.test_ui(ui, pal),
                             View::Pedals => self.pedals_ui(ui, pal),
                             View::Profiles => self.profiles_ui(ui, pal),
                             View::Wheels => self.wheels_ui(ui, pal),
@@ -77,7 +79,6 @@ impl HubApp {
                     });
             });
 
-        self.test_modal(ctx, pal);
         self.profile_editor_modal(ctx, pal);
         self.confirm_modal(ctx, pal);
         self.toasts_ui(ctx, pal);
@@ -199,6 +200,7 @@ impl HubApp {
         for view in [
             View::Overview,
             View::Wheel,
+            View::Test,
             View::Pedals,
             View::Profiles,
             View::Wheels,

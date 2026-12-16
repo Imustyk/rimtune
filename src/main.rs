@@ -17,6 +17,7 @@ mod hardware;
 mod icons;
 mod model;
 mod theme;
+mod tray;
 mod ui;
 
 use eframe::egui;
@@ -41,6 +42,11 @@ fn main() -> eframe::Result<()> {
         println!("            exercise range/gain/auto-center/force-test writes, then");
         println!("            restore 900 deg, gain 100% and auto-center 100%.");
         println!("  --help    Show this message.");
+        return Ok(());
+    }
+
+    // A second copy would fight the first one over the wheel.
+    if tray::show_running_instance() {
         return Ok(());
     }
 
@@ -74,7 +80,7 @@ fn attach_parent_console() {
 }
 
 /// Procedurally painted window icon (dark badge, accent ring and spokes).
-fn app_icon() -> egui::IconData {
+pub fn app_icon() -> egui::IconData {
     const SIZE: usize = 64;
     let mut rgba = vec![0u8; SIZE * SIZE * 4];
     let c = (SIZE as f32 - 1.0) / 2.0;
