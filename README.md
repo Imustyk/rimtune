@@ -4,9 +4,7 @@ A free Windows app for setting up Thrustmaster racing wheels: rotation angle, fo
 
 This is an unofficial community project. It is not made or endorsed by Thrustmaster.
 
-![Overview page](docs/screenshots/overview.png)
-
-*All screenshots use Simulated input, so no wheel is connected in them.*
+![Before: the Thrustmaster Control Panel. After: RimTune](docs/cover.png)
 
 ## Download and run
 
@@ -30,6 +28,14 @@ If the Releases page is empty, [build it yourself](#build-from-source).
 Changes go to the wheel immediately and save by themselves. Close other wheel software, including the Thrustmaster Control Panel, while you change settings, because the last program to write a setting wins.
 
 ## What it does
+
+### Overview
+
+![Overview page](docs/screenshots/overview.png)
+
+The active profile, connection status, firmware version, live input and the most used settings on one page.
+
+*Screenshots in this section use Simulated input, so no wheel is connected in them.*
 
 ### Wheel & FFB
 

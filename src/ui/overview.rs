@@ -304,7 +304,12 @@ impl HubApp {
             widgets::status_row(ui, "USB device", &usb, None);
             widgets::status_row(ui, "Protocol mode", &protocol, None);
             widgets::status_row(ui, "Input reports", &reports, None);
-            widgets::status_row(ui, "Firmware", "Not queried", None);
+            let firmware = self
+                .snapshot
+                .connection
+                .details()
+                .map_or("\u{2014}".to_string(), |info| info.firmware());
+            widgets::status_row(ui, "Firmware", &firmware, None);
 
             ui.add_space(8.0);
             let hint = match &self.snapshot.connection {

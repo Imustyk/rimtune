@@ -119,6 +119,16 @@ impl DeviceDetails {
         format!("{:04x}:{:04x}", self.vendor_id, self.product_id)
     }
 
+    /// Firmware version, where the USB release number is known to carry it.
+    /// Confirmed on a T300 RS: Thrustmaster's own panel shows the same value.
+    pub fn firmware(&self) -> String {
+        if self.model.name == "Thrustmaster T300 RS" {
+            self.revision()
+        } else {
+            format!("Unconfirmed (USB release {})", self.revision())
+        }
+    }
+
     pub fn revision(&self) -> String {
         format!(
             "{}.{:02}",

@@ -1,9 +1,9 @@
 [package]
 name = "rimtune"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 rust-version = "1.82"
-description = "Native Thrustmaster control center for Thrustmaster racing wheels"
+description = "Unofficial settings app for Thrustmaster racing wheels"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Imustyk/rimtune"
 publish = false
@@ -25,6 +25,9 @@ tray-icon = { version = "0.21", default-features = false }
 
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 eframe = { version = "=0.31.1", default-features = false, features = ["glow", "default_fonts", "wayland", "x11"] }
+
+[build-dependencies]
+winresource = { version = "0.1", default-features = false }
 
 [profile.release]
 opt-level = 3

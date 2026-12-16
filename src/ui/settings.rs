@@ -337,7 +337,7 @@ impl HubApp {
                     );
                     let path_short = truncate_path(&info.path, 36);
                     status_row_tip(ui, "HID interface", &path_short, &info.path);
-                    widgets::status_row(ui, "Firmware", "Not queried", None);
+                    widgets::status_row(ui, "Firmware", &info.firmware(), None);
                     widgets::status_row(
                         ui,
                         "Input reports",
@@ -348,24 +348,24 @@ impl HubApp {
                 Connection::Searching { .. } => {
                     widgets::status_row(ui, "Model", "Not detected yet", None);
                     widgets::status_row(ui, "USB ID", "\u{2014}", None);
-                    widgets::status_row(ui, "Firmware", "Not queried", None);
+                    widgets::status_row(ui, "Firmware", "\u{2014}", None);
                 }
                 Connection::Error { message } => {
                     widgets::status_row(ui, "Model", "Not available", None);
                     widgets::status_row(ui, "Error", message, Some(theme::DANGER));
-                    widgets::status_row(ui, "Firmware", "Not queried", None);
+                    widgets::status_row(ui, "Firmware", "\u{2014}", None);
                 }
                 Connection::Idle => {
                     widgets::status_row(ui, "Model", "Not connected", None);
                     widgets::status_row(ui, "USB ID", "\u{2014}", None);
-                    widgets::status_row(ui, "Firmware", "Not queried", None);
+                    widgets::status_row(ui, "Firmware", "\u{2014}", None);
                 }
             }
 
             ui.add_space(8.0);
             hint_text(
                 ui,
-                "Firmware version and motor temperature are not exposed over this HID interface, so they are not shown as if they were read. Use Thrustmaster's official tools for firmware updates.",
+                "RimTune does not update firmware. Use Thrustmaster's official tools for that.",
             );
             ui.add_space(12.0);
 
@@ -635,7 +635,7 @@ fn device_summary(connection: &Connection) -> String {
                 info.serial.as_deref().unwrap_or("Not reported")
             ));
             out.push_str(&format!("HID interface: {}\n", info.path));
-            out.push_str("Firmware: Not queried (not exposed over HID)\n");
+            out.push_str(&format!("Firmware: {}\n", info.firmware()));
         }
         Connection::Searching { detail } => {
             out.push_str(&format!("Status: Searching ({detail})\n"));
@@ -734,7 +734,7 @@ fn about_card(ui: &mut Ui, pal: Palette) {
         ui.add(
             egui::Label::new(
                 RichText::new(
-                    "Hardware control is implemented from the wheel-family USB protocol documented by the GPL-licensed hid-tmff2 driver. Firmware version and motor temperature are not queried over this interface. Force feedback tests are capped at 60% and stop automatically.",
+                    "Hardware control is implemented from the T300-family USB protocol documented by the GPL-licensed hid-tmff2 driver. Motor temperature is not available over this protocol. Force feedback tests are capped at 60% and stop automatically.",
                 )
                 .font(theme::regular(11.5))
                 .color(theme::MUTED),
