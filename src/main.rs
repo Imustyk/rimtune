@@ -1,8 +1,8 @@
-//! Thrustmaster Hub: native control center for Thrustmaster racing wheels.
+//! RimTune: native control center for Thrustmaster racing wheels.
 //!
 //! Copyright (C) 2026 Igor Musteata and contributors.
 //!
-//! Thrustmaster Hub is free software: you can redistribute it and/or modify it
+//! RimTune is free software: you can redistribute it and/or modify it
 //! under the terms of the GNU General Public License as published by the Free
 //! Software Foundation, either version 3 of the License, or (at your option)
 //! any later version. It is distributed in the hope that it will be useful,
@@ -35,8 +35,8 @@ fn main() -> eframe::Result<()> {
     if std::env::args().skip(1).any(|arg| arg == "--help" || arg == "-h") {
         #[cfg(target_os = "windows")]
         attach_parent_console();
-        println!("Thrustmaster Hub {}", env!("CARGO_PKG_VERSION"));
-        println!("Usage: thrustmaster-hub [--probe] [--help]");
+        println!("RimTune {}", env!("CARGO_PKG_VERSION"));
+        println!("Usage: rimtune [--probe] [--help]");
         println!("  --probe   Open the connected wheel over USB, read input reports and");
         println!("            exercise range/gain/auto-center/force-test writes, then");
         println!("            restore 900 deg, gain 100% and auto-center 100%.");
@@ -46,8 +46,8 @@ fn main() -> eframe::Result<()> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Thrustmaster Hub")
-            .with_app_id("thrustmaster-hub")
+            .with_title("RimTune")
+            .with_app_id("rimtune")
             .with_inner_size([1320.0, 860.0])
             .with_min_inner_size([1020.0, 680.0])
             .with_icon(app_icon()),
@@ -55,7 +55,7 @@ fn main() -> eframe::Result<()> {
     };
 
     eframe::run_native(
-        "Thrustmaster Hub",
+        "RimTune",
         options,
         Box::new(|cc| Ok(Box::new(app::HubApp::new(cc)))),
     )

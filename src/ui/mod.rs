@@ -1,4 +1,4 @@
-//! Native egui interface for Thrustmaster Hub.
+//! Native egui interface for RimTune.
 
 pub mod overview;
 pub mod pedals;
@@ -176,7 +176,7 @@ impl HubApp {
             ui.vertical(|ui| {
                 ui.add_space(1.0);
                 ui.label(
-                    RichText::new("Thrustmaster Hub")
+                    RichText::new("RimTune")
                         .font(theme::bold(15.0))
                         .color(theme::TEXT),
                 );

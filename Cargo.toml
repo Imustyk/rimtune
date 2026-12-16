@@ -1,15 +1,15 @@
 [package]
-name = "thrustmaster-hub"
+name = "rimtune"
 version = "1.0.0"
 edition = "2021"
 rust-version = "1.81"
 description = "Native Thrustmaster control center for Thrustmaster racing wheels"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/Imustyk/UI_Updated_Thrustmaster_app"
+repository = "https://github.com/Imustyk/rimtune"
 publish = false
 
 [[bin]]
-name = "thrustmaster-hub"
+name = "rimtune"
 path = "src/main.rs"
 
 [dependencies]

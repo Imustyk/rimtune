@@ -444,8 +444,8 @@ impl HubApp {
 
         if export {
             if let Some(path) = rfd::FileDialog::new()
-                .add_filter("Thrustmaster Hub backup", &["json"])
-                .set_file_name("thrustmaster-hub-backup.json")
+                .add_filter("RimTune backup", &["json"])
+                .set_file_name("rimtune-backup.json")
                 .save_file()
             {
                 match self.state.export_json() {
@@ -459,7 +459,7 @@ impl HubApp {
         }
         if import {
             if let Some(path) = rfd::FileDialog::new()
-                .add_filter("Thrustmaster Hub backup", &["json"])
+                .add_filter("RimTune backup", &["json"])
                 .pick_file()
             {
                 match std::fs::read_to_string(&path) {
@@ -587,7 +587,7 @@ fn accent_preview(ui: &mut Ui, pal: Palette) {
 
 fn device_summary(connection: &Connection) -> String {
     let mut out = String::new();
-    out.push_str("Thrustmaster Hub device info\n");
+    out.push_str("RimTune device info\n");
     match connection {
         Connection::Connected { info, .. } => {
             out.push_str(&format!("Model: {}\n", info.name));
@@ -672,7 +672,7 @@ fn about_card(ui: &mut Ui, pal: Palette) {
             ui,
             "About & license",
             &format!(
-                "Thrustmaster Hub v{APP_VERSION} \u{00b7} native Windows app for Thrustmaster racing wheels"
+                "RimTune v{APP_VERSION} \u{00b7} native Windows app for Thrustmaster racing wheels"
             ),
             |ui| {
                 widgets::pill(
@@ -688,7 +688,7 @@ fn about_card(ui: &mut Ui, pal: Palette) {
         ui.add(
             egui::Label::new(
                 RichText::new(
-                    "Thrustmaster Hub is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.",
+                    "RimTune is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.",
                 )
                 .font(theme::regular(12.5))
                 .color(theme::TEXT_2),
@@ -740,7 +740,7 @@ fn about_card(ui: &mut Ui, pal: Palette) {
         ui.add(
             egui::Label::new(
                 RichText::new(
-                    "Thrustmaster Hub is an independent community project. It is not affiliated with, endorsed by, or sponsored by Thrustmaster or Guillemot Corporation. Thrustmaster and its product names are trademarks of their respective owners.",
+                    "RimTune is an independent community project. It is not affiliated with, endorsed by, or sponsored by Thrustmaster or Guillemot Corporation. Thrustmaster and its product names are trademarks of their respective owners.",
                 )
                 .font(theme::regular(11.5))
                 .color(theme::MUTED),

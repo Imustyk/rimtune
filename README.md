@@ -1,4 +1,4 @@
-# Thrustmaster Hub
+# RimTune
 
 A free Windows app for setting up Thrustmaster racing wheels: rotation angle, force feedback strength, auto-center, per-game profiles and a live view of the wheel and pedals. It is a native app written in Rust.
 
@@ -11,10 +11,10 @@ This is an unofficial community project. It is not made or endorsed by Thrustmas
 ## Download and run
 
 1. Install the official [Thrustmaster driver](https://support.thrustmaster.com) for your wheel if you have not already. The wheel needs it to leave its start-up mode.
-2. Open the [Releases page](https://github.com/Imustyk/UI_Updated_Thrustmaster_app/releases) and download `thrustmaster-hub-windows.zip`.
+2. Open the [Releases page](https://github.com/Imustyk/rimtune/releases) and download `rimtune-windows.zip`.
 3. Right-click the zip, choose **Extract All**, and open the new folder.
 4. Plug in the wheel, switch it on, and let it finish calibrating. On a T300, set the switch on the base to **PC / PS3**.
-5. Run `thrustmaster-hub.exe`. There is nothing to install.
+5. Run `rimtune.exe`. There is nothing to install.
 
 Windows may show "Windows protected your PC" because the app is not code-signed. Choose **More info**, then **Run anyway**, only if you downloaded it from this repository.
 
@@ -109,7 +109,7 @@ The app talks to the wheel directly over USB HID. A background thread looks for 
 
 The wheel commands follow the GPL-licensed Linux driver [hid-tmff2](https://github.com/Kimplul/hid-tmff2).
 
-Settings are stored in `%APPDATA%\ThrustmasterHub\state.json`. The app does not update firmware and does not send any data over the internet.
+Settings are stored in `%APPDATA%\RimTune\state.json`. The app does not update firmware and does not send any data over the internet.
 
 ## Troubleshooting
 
@@ -119,15 +119,15 @@ Settings are stored in `%APPDATA%\ThrustmasterHub\state.json`. The app does not 
 | "Start-up mode" message | Install the official driver, then reconnect the cable |
 | Pedals stay at 0% | Press each pedal fully, then check the pedal cable at the base |
 | Settings do not stay in a game | Set the same rotation in the game, and close other wheel software |
-| Something else | Run `thrustmaster-hub.exe --probe` in a terminal and attach the output to an issue. It moves the wheel with light forces |
+| Something else | Run `rimtune.exe --probe` in a terminal and attach the output to an issue. It moves the wheel with light forces |
 
 ## Build from source
 
 You need [Rust](https://rustup.rs) and the Visual Studio C++ Build Tools.
 
 ```powershell
-git clone https://github.com/Imustyk/UI_Updated_Thrustmaster_app
-cd UI_Updated_Thrustmaster_app
+git clone https://github.com/Imustyk/rimtune
+cd rimtune
 cargo run --release
 ```
 

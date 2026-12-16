@@ -1,6 +1,6 @@
 //! Persistent application model: profiles, options, saving and loading.
 //!
-//! Thrustmaster Hub is free software: you can redistribute it and/or modify it
+//! RimTune is free software: you can redistribute it and/or modify it
 //! under the terms of the GNU General Public License as published by the Free
 //! Software Foundation, either version 3 of the License, or (at your option) any
 //! later version.
@@ -10,8 +10,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const APP_NAME: &str = "Thrustmaster Hub";
-pub const REPO_URL: &str = "https://github.com/Imustyk/UI_Updated_Thrustmaster_app";
+pub const APP_NAME: &str = "RimTune";
+pub const REPO_URL: &str = "https://github.com/Imustyk/rimtune";
 pub const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
 pub const ACCENTS: [&str; 5] = ["blue", "crimson", "emerald", "violet", "amber"];
 pub const PROFILE_ICONS: [&str; 6] = ["wheel", "flag", "truck", "gamepad", "gauge", "zap"];
@@ -361,18 +361,24 @@ pub fn default_profiles() -> Vec<Profile> {
 }
 
 pub fn config_path() -> PathBuf {
+    config_file("RimTune")
+}
+
+/// `folder` is "ThrustmasterHub" for settings saved before the app was renamed.
+fn config_file(folder: &str) -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("ThrustmasterHub").join("state.json")
+    base.join(folder).join("state.json")
 }
 
 impl AppState {
     pub fn load() -> Self {
-        let path = config_path();
-        let Ok(raw) = fs::read_to_string(path) else {
+        let raw = fs::read_to_string(config_path())
+            .or_else(|_| fs::read_to_string(config_file("ThrustmasterHub")));
+        let Ok(raw) = raw else {
             return Self::default();
         };
         match serde_json::from_str::<AppState>(&raw) {
@@ -412,7 +418,7 @@ pub fn normalize_angle(angle: u16) -> u16 {
 ///
 /// `x` is in -1..=1, `deadzone` is 0..=20 percent and `sensitivity` is 0..=100
 /// (50 is linear). This does **not** modify the data games receive from the
-/// wheel; it only affects visualisations inside Thrustmaster Hub.
+/// wheel; it only affects visualisations inside RimTune.
 pub fn shape_input(x: f32, deadzone: u8, sensitivity: u8) -> f32 {
     let x = x.clamp(-1.0, 1.0);
     let dz = (deadzone.min(20) as f32 / 100.0).min(0.95);

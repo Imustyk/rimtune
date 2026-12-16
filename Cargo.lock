@@ -2747,7 +2747,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "thrustmaster-hub"
+name = "rimtune"
 version = "1.0.0"
 dependencies = [
  "eframe",

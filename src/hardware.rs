@@ -6,7 +6,7 @@
 //! (VID 044f, PID b66e in PS3 mode). Output reports use report ID 0x60 and
 //! carry 63 bytes of protocol data. Input reports use report ID 0x07.
 //!
-//! This file is part of Thrustmaster Hub, licensed under GPL-3.0-or-later.
+//! This file is part of RimTune, licensed under GPL-3.0-or-later.
 
 use hidapi::{DeviceInfo, HidApi, HidDevice};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -1085,12 +1085,12 @@ fn probe_send(dev: &HidDevice, label: &str, packet: &[u8], failures: &mut u32) -
     }
 }
 
-/// Safe self-test used by `thrustmaster-hub --probe`.
+/// Safe self-test used by `rimtune --probe`.
 ///
 /// It briefly applies low-strength test effects (12–18 %) and restores a
 /// neutral 900° / 100 % gain / 100 % auto-center configuration afterwards.
 pub fn run_probe() -> i32 {
-    println!("Thrustmaster Hub hardware diagnostic");
+    println!("RimTune hardware diagnostic");
     println!("Protocol: T300 family, HID output report 0x60, input report 0x07\n");
 
     let api = match HidApi::new() {

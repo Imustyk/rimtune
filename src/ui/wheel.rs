@@ -478,7 +478,7 @@ impl HubApp {
             widgets::notice(
                 ui,
                 Icon::Shield,
-                "Monitor only: deadzone and sensitivity shape the steering readout inside Thrustmaster Hub. They do not change the wheel's USB output or the data games receive.",
+                "Monitor only: deadzone and sensitivity shape the steering readout inside RimTune. They do not change the wheel's USB output or the data games receive.",
                 theme::TEXT_2,
                 pal.accent,
             );

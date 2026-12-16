@@ -1,4 +1,4 @@
-//! Visual language for Thrustmaster Hub: neutral dark surfaces, one accent.
+//! Visual language for RimTune: neutral dark surfaces, one accent.
 
 use eframe::egui::{
     self, Color32, FontData, FontDefinitions, FontFamily, FontId, Shadow, Stroke, TextStyle, Visuals,
