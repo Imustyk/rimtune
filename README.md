@@ -134,6 +134,8 @@ A T-GT II can appear as a T300, and an Xbox T598 in Legacy mode appears as a TS-
 
 The app talks to the wheel directly over USB HID. A background thread looks for a known wheel, sends the active profile, and reads steering, pedals and buttons. When you move a slider, only the changed setting is sent. If the cable is unplugged, the app searches again and reapplies the profile when the wheel returns.
 
+Force tests are played through DirectInput, the same way games use the wheel. The Thrustmaster driver only drives the motors for a program that uses DirectInput, so this works without the official control panel open. RimTune takes the wheel only for the length of a test and then gives it back, so games can use it.
+
 The wheel commands follow the GPL-licensed Linux driver [hid-tmff2](https://github.com/Kimplul/hid-tmff2).
 
 Settings are stored in `%APPDATA%\RimTune\state.json`. The app does not update firmware and does not send any data over the internet.
@@ -144,6 +146,7 @@ Settings are stored in `%APPDATA%\RimTune\state.json`. The app does not update f
 | --- | --- |
 | "No wheel found" | Check power and USB, then reconnect the cable |
 | "Start-up mode" message | Install the official driver, then reconnect the cable |
+| Force tests do nothing | Close any game that is using the wheel, then try again. Install the official Thrustmaster driver if it is missing |
 | Pedals stay at 0% | Press each pedal fully, then check the pedal cable at the base |
 | Settings do not stay in a game | Set the same rotation in the game, and close other wheel software |
 | Something else | Run `rimtune.exe --probe` in a terminal and attach the output to an issue. It moves the wheel with light forces |

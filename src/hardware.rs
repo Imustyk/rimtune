@@ -827,18 +827,26 @@ fn stop_ids(dev: &HidDevice, payload_len: usize, ids: &[u8]) {
 
 struct ActiveTest {
     stop_at: Instant,
+    via_dinput: bool,
 }
 
 fn stop_active_tests(dev: &HidDevice, payload_len: usize, tests: &mut Vec<ActiveTest>) {
     if tests.is_empty() {
         return;
     }
-    stop_ids(dev, payload_len, &TEST_IDS);
+    if tests.iter().any(|t| t.via_dinput) {
+        // Stop the effect and hand the wheel back to the driver and games.
+        crate::dinput::release();
+    }
+    if tests.iter().any(|t| !t.via_dinput) {
+        stop_ids(dev, payload_len, &TEST_IDS);
+    }
     tests.clear();
 }
 
 fn handle_connected_command(
     dev: &HidDevice,
+    pid: u16,
     payload_len: usize,
     tests: &mut Vec<ActiveTest>,
     cmd: HwCommand,
@@ -894,6 +902,33 @@ fn handle_connected_command(
             stop_active_tests(dev, payload_len, tests);
             let strength = strength.min(60);
             let duration_ms = kind.duration_ms(duration_ms);
+            // Windows: the Thrustmaster driver only drives the motors for a
+            // DirectInput FFB user, so try that first.
+            let di_effect = crate::dinput::effect_for(kind, strength);
+            let di_error = match crate::dinput::play_test(pid, di_effect, duration_ms as u32) {
+                Ok(()) => {
+                    tests.push(ActiveTest {
+                        stop_at: Instant::now() + Duration::from_millis(duration_ms as u64 + 60),
+                        via_dinput: true,
+                    });
+                    push_event(
+                        shared,
+                        format!(
+                            "Played {} at {}% for {:.1} s (DirectInput)",
+                            kind.label(),
+                            strength,
+                            duration_ms as f32 / 1000.0
+                        ),
+                        false,
+                    );
+                    return Ok(());
+                }
+                Err(e) => e,
+            };
+            if cfg!(windows) {
+                push_event(shared, format!("{di_error}. Trying raw HID instead."), true);
+            }
+            let _ = send_packet(dev, &open_packet(payload_len));
             let fraction = strength as f32 / 100.0;
             let (effect_id, upload) = match kind {
                 // Positive levels push left, as in hid-tmff2 (direction 0x4000).
@@ -938,6 +973,7 @@ fn handle_connected_command(
             if result.is_ok() {
                 tests.push(ActiveTest {
                     stop_at: Instant::now() + Duration::from_millis(duration_ms as u64 + 60),
+                    via_dinput: false,
                 });
                 push_event(
                     shared,
@@ -971,7 +1007,11 @@ fn handle_connected_command(
 fn cleanup_device(dev: &HidDevice, payload_len: usize, tests: &mut Vec<ActiveTest>) {
     stop_active_tests(dev, payload_len, tests);
     stop_ids(dev, payload_len, &[ID_SPRING, ID_DAMPER]);
-    let _ = send_packet(dev, &close_packet(payload_len));
+    crate::dinput::close();
+    // On Windows the driver owns the FFB session; a raw close would desync it.
+    if !cfg!(windows) {
+        let _ = send_packet(dev, &close_packet(payload_len));
+    }
 }
 
 fn worker_loop(rx: Receiver<HwCommand>, shared: Arc<Mutex<SharedInner>>, auto_connect: bool) {
@@ -1043,6 +1083,7 @@ fn worker_loop(rx: Receiver<HwCommand>, shared: Arc<Mutex<SharedInner>>, auto_co
                     if let Some(active) = &device {
                         if let Err(message) = handle_connected_command(
                             &active.dev,
+                            active.info.product_id,
                             payload_len,
                             &mut tests,
                             cmd,
@@ -1094,7 +1135,10 @@ fn worker_loop(rx: Receiver<HwCommand>, shared: Arc<Mutex<SharedInner>>, auto_co
                     Ok(opened) => {
                         payload_len = opened.info.payload_len;
                         // Tell the wheel an application is taking control of FFB.
-                        let _ = send_packet(&opened.dev, &open_packet(payload_len));
+                        // On Windows the driver does this itself for DirectInput users.
+                        if !cfg!(windows) {
+                            let _ = send_packet(&opened.dev, &open_packet(payload_len));
+                        }
                         model = opened.info.model;
                         epoch = epoch.wrapping_add(1);
                         input = InputState::default();
@@ -1123,6 +1167,7 @@ fn worker_loop(rx: Receiver<HwCommand>, shared: Arc<Mutex<SharedInner>>, auto_co
                             };
                             if handle_connected_command(
                                 &opened.dev,
+                                opened.info.product_id,
                                 payload_len,
                                 &mut tests,
                                 cmd,
@@ -1344,6 +1389,12 @@ pub fn run_probe() -> i32 {
     probe_send(dev, "arm auto-center (08 04)", &ac[0], &mut failures);
     probe_send(dev, "set auto-center 100 % (08 03)", &ac[1], &mut failures);
     thread::sleep(Duration::from_millis(60));
+
+    println!("\nDirectInput (how games and RimTune's tests reach the motors):");
+    match crate::dinput::check(opened.info.product_id) {
+        Ok(()) => println!("  [ok]   wheel found and opened for force feedback"),
+        Err(e) => println!("  [fail] {e}"),
+    }
 
     println!("\nForce-effect channel (low strength, short duration):");
     // Constant force, left, 12 %, 600 ms.
